@@ -12,6 +12,9 @@ from homeassistant.helpers import entity_registry as er
 from .heweather.const import (
     DOMAIN,
     DEFAULT_NAME,
+    WEATHER_UPDATE_INTERVAL,
+    CONF_WEATHER_MINUTES,
+    CONF_ENABLE_MINUTELY,
     CONF_AUTH_METHOD,
     CONF_LONGITUDE,
     CONF_LATITUDE,
@@ -413,8 +416,23 @@ class HeWeatherOptionsFlow(config_entries.OptionsFlow):
         self._disastermsg = config_entry.data.get(CONF_DISASTERMSG, DEFAULT_DISASTER_MSG)
 
     async def async_step_init(self, user_input: Optional[dict] = None):
-        """Manage the options."""
-        return await self.async_step_auth_method_config()
+        return self.async_show_menu(step_id="init", menu_options=["polling", "auth_method_config"])
+
+    async def async_step_polling(self, user_input=None):
+        options = self._config_entry.options
+        if user_input is not None:
+            return self.async_create_entry(title="", data={**options, **user_input})
+        return self.async_show_form(
+            step_id="polling",
+            data_schema=vol.Schema({
+                vol.Required(CONF_WEATHER_MINUTES, default=options.get(
+                    CONF_WEATHER_MINUTES, WEATHER_UPDATE_INTERVAL // 60
+                )): vol.All(vol.Coerce(int), vol.Range(min=10, max=120)),
+                vol.Required(CONF_ENABLE_MINUTELY, default=options.get(
+                    CONF_ENABLE_MINUTELY, False
+                )): bool,
+            }),
+        )
 
     async def async_step_auth_method_config(self, user_input: Optional[dict] = None):
         """Handle authentication method configuration."""
@@ -696,10 +714,4 @@ class HeWeatherOptionsFlow(config_entries.OptionsFlow):
         self.hass.config_entries.async_update_entry(
             self._config_entry, data=updated_data
         )
-        
-        # For options flow, we should reload the entry to apply changes
-        # 重新加载会创建新实体（如果迁移失败的话）
-        await self.hass.config_entries.async_reload(self._config_entry.entry_id)
-        
-        # Return empty result to indicate successful update
-        return self.async_create_entry(title="", data={})
+        return self.async_create_entry(title="", data=dict(self._config_entry.options))

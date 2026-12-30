@@ -241,6 +241,19 @@
       "jwt_kid is empty": "凭据ID不能为空"
     },
     "step": {
+      "init": {
+        "menu_options": {
+          "polling": "刷新设置",
+          "auth_method_config": "账号与位置"
+        }
+      },
+      "polling": {
+        "title": "刷新设置",
+        "data": {
+          "weather_minutes": "常规天气刷新间隔（10 至 120 分钟）",
+          "enable_minutely": "开启独立分钟降水请求（每 10 分钟）"
+        }
+      },
       "auth_method_config": {
         "title": "更新身份认证方式",
         "description": "请选择使用的身份认证方式。\r\n**注意：根据和风天气官方说明，从2027年1月1日起，使用API KEY认证方式都将受请求量的限制。**",

@@ -124,6 +124,7 @@ async def async_setup_entry(
         [
             HeWeatherBinarySensor(weather_coord, minutely_coord, desc, lon, lat)
             for desc in BINARY_DESCRIPTIONS
+            if desc.source != "minutely" or minutely_coord.update_interval is not None
         ]
     )
 

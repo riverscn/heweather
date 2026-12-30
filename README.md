@@ -1,15 +1,11 @@
+# 和风天气 · Home Assistant
 
-![GitHub Repo stars](https://img.shields.io/github/stars/c1pher-cn/heweather?style=for-the-badge&label=Stars&color=green)
-![GitHub forks](https://img.shields.io/github/forks/c1pher-cn/heweather?style=for-the-badge&label=Forks&color=green)
-![GitHub release (latest by date)](https://img.shields.io/github/v/release/c1pher-cn/heweather?style=for-the-badge&color=green)
-![GitHub release (latest by date)](https://img.shields.io/github/downloads/c1pher-cn/heweather/total?style=for-the-badge&color=green)
-![GitHub release (latest by date)](https://img.shields.io/github/downloads/c1pher-cn/heweather/latest/total?style=for-the-badge&color=green)
+本分支基于 [daizihan233/heweather v2.7.1](https://github.com/daizihan233/heweather/tree/v2.7.1)，保留 `heweather` 域名、原配置条目和实体 ID。升级前请备份同名组件。不要同时安装多个版本。
 
+在 **设备与服务 → 和风天气 → 配置 → 刷新设置** 中可修改常规天气间隔（默认 30 分钟）和独立分钟降水开关（默认关闭）。关闭时不请求分钟接口，已有的三个分钟实体保留注册信息并停用。开启时每 10 分钟更新，用户手动停用的实体保持原状态。
 
+本分支以请求头传递 API Key，禁用跨站重定向，并提供实况观测时间、天气图标、逐小时图标和晴夜状态。更新上游时在本地运行 `git fetch upstream`，检查差异后合并，并执行 `python3 tests/test_parse.py` 和 `python3 tests/test_polling.py`。
 
-# 和风天气 homeassistant插件
-
-  
   如果觉得对你有帮助，就来b站支持一波吧：[_小愚_](https://space.bilibili.com/15856864)
 
 ## 配置说明：
@@ -20,11 +16,11 @@
 
 3.appkey申请需要先[创建项目](https://console.qweather.com/project?lang=zh),后选创建凭据，建议选择 JSON Web Token (JWT) ,公钥见第5步
 
-4.在HACS商店中搜索heweather,找到本插件并下载
+4.在 HACS / Marketplace 添加自定义集成仓库 https://github.com/riverscn/heweather 或手动解压发布包到 /config/custom_components/heweather。
 
 <img width="1671" height="299" alt="image" src="https://github.com/user-attachments/assets/45aa3754-4c9b-411e-b168-603835d58b9a" />
 
-5.设置->设备与服务->添加集成->搜索heweather->选择本插件，同时建议使用JWT凭证，（API模式将在2027年废弃）。
+5.设置->设备与服务->添加集成->搜索heweather->选择本插件，同时建议使用JWT凭证，，认证限制详见和风官方文档。
 
 <img width="581" height="350" alt="image" src="https://github.com/user-attachments/assets/2f7c4f00-894a-4bc1-8fab-6b295c57accc" />
 <img width="667" height="417" alt="image" src="https://github.com/user-attachments/assets/66e1acbe-4e6f-490b-a797-ea2e9837b625" />
@@ -266,8 +262,8 @@ automation:
 ### 架构说明（2.5）
 
 - 使用 `DataUpdateCoordinator` 统一拉取，避免 weather / sensor 重复请求实况
-- 实况+空气+预警+预报+天文：约 10 分钟
+- 实况+空气+预警+预报+天文：默认 30 分钟
 - 生活指数：约 2 小时
-- 分钟降水：约 10 分钟（失败不影响其它实体）
+- 分钟降水：默认关闭，启用后约 10 分钟（失败不影响其它实体）
 - 日/小时预报时间使用 API 返回的 `fxDate` / `fxTime`
 

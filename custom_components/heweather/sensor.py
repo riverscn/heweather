@@ -454,6 +454,7 @@ async def async_setup_entry(
             lat,
         )
         for description in SENSOR_DESCRIPTIONS
+        if description.source != "minutely" or minutely_coord.update_interval is not None
     ]
     async_add_entities(entities)
 

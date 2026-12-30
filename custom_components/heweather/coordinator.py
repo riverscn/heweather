@@ -21,6 +21,8 @@ from .heweather.const import (
     INDICES_UPDATE_INTERVAL,
     MINUTELY_UPDATE_INTERVAL,
     WEATHER_UPDATE_INTERVAL,
+    CONF_WEATHER_MINUTES,
+    CONF_ENABLE_MINUTELY,
     CONF_DISASTERLEVEL,
     CONF_DISASTERMSG,
     CONF_LATITUDE,
@@ -270,7 +272,7 @@ def parse_now(weather_data: dict[str, Any] | None) -> dict[str, Any]:
         "dew": _safe_float(now.get("dew")),
         "obsTime": now.get("obsTime"),
         "icon": now.get("icon"),
-        "condition": condition_from_text(now.get("text")),
+        "condition": "clear-night" if str(now.get("icon"))=="150" else condition_from_text(now.get("text")),
     }
 
 
@@ -303,7 +305,8 @@ def parse_hourly_forecast(forecast_data: dict[str, Any] | None) -> list[dict[str
         result.append(
             {
                 "datetime": hour.get("fxTime"),
-                "condition": condition_from_text(text),
+                "icon": hour.get("icon"),
+                "condition": "clear-night" if str(hour.get("icon"))=="150" else condition_from_text(text),
                 "native_temperature": _safe_float(hour.get("temp")),
                 "humidity": _safe_float(hour.get("humidity")),
                 "native_precipitation": _safe_float(hour.get("precip")),
@@ -329,7 +332,9 @@ class WeatherUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             hass,
             _LOGGER,
             name=f"{DOMAIN}_weather",
-            update_interval=timedelta(seconds=WEATHER_UPDATE_INTERVAL),
+            update_interval=timedelta(minutes=entry.options.get(
+                CONF_WEATHER_MINUTES, WEATHER_UPDATE_INTERVAL // 60
+            )),
         )
         self.entry = entry
         self.api = api
@@ -503,7 +508,8 @@ class MinutelyUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             hass,
             _LOGGER,
             name=f"{DOMAIN}_minutely",
-            update_interval=timedelta(seconds=MINUTELY_UPDATE_INTERVAL),
+            update_interval=(timedelta(seconds=MINUTELY_UPDATE_INTERVAL)
+                             if entry.options.get(CONF_ENABLE_MINUTELY, False) else None),
         )
         self.entry = entry
         self.api = api
@@ -511,6 +517,8 @@ class MinutelyUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.latitude = entry.data[CONF_LATITUDE]
 
     async def _async_update_data(self) -> dict[str, Any]:
+        if not self.entry.options.get(CONF_ENABLE_MINUTELY, False):
+            return {"available": False}
         try:
             raw = await self.api.minutely_5m(self.longitude, self.latitude)
         except QWeatherApiError as err:

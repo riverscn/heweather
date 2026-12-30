@@ -19,6 +19,7 @@ from .coordinator import (
 )
 from .heweather.const import (
     CONF_AUTH_METHOD,
+    CONF_ENABLE_MINUTELY,
     CONF_HOST,
     CONF_JWT_KID,
     CONF_JWT_SUB,
@@ -148,11 +149,23 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
 
     await weather_coord.async_config_entry_first_refresh()
     await indices_coord.async_config_entry_first_refresh()
-    # 分钟降水失败不阻断集成加载
-    try:
-        await minutely_coord.async_config_entry_first_refresh()
-    except Exception as err:  # noqa: BLE001
-        _LOGGER.warning("minutely first refresh failed: %s", err)
+    enabled = config_entry.options.get(CONF_ENABLE_MINUTELY, False)
+    if enabled:
+        try:
+            await minutely_coord.async_config_entry_first_refresh()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("minutely first refresh failed: %s", err)
+    # Keep entity IDs and user-disabled settings intact across option changes.
+    registry = er.async_get(hass)
+    prefixes = ("heweather_minutely_summary_", "heweather_minutely_precip_",
+                "heweather_next_precip_")
+    for item in er.async_entries_for_config_entry(registry, config_entry.entry_id):
+        if item.platform != DOMAIN or not item.unique_id.startswith(prefixes):
+            continue
+        if not enabled and item.disabled_by is None:
+            registry.async_update_entity(item.entity_id, disabled_by=er.RegistryEntryDisabler.INTEGRATION)
+        elif enabled and item.disabled_by == er.RegistryEntryDisabler.INTEGRATION:
+            registry.async_update_entity(item.entity_id, disabled_by=None)
 
     hass.data[DOMAIN][config_entry.entry_id] = {
         RUNTIME_API: api,

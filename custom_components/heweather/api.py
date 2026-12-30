@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 import time
 from typing import Any
-from urllib.parse import urlencode
 
 from aiohttp import ClientError, ClientSession
 
@@ -51,7 +50,7 @@ class QWeatherApiClient:
 
     async def _auth_headers(self) -> dict[str, str]:
         if not self._is_jwt:
-            return {}
+            return {"X-QW-Api-Key": self._key}
         if not self._cert or not self._jwt_sub or not self._jwt_kid:
             raise QWeatherApiError("JWT credentials incomplete")
         now = int(time.time())
@@ -60,28 +59,22 @@ class QWeatherApiClient:
         )
         return {"Authorization": f"Bearer {token}"}
 
-    def _with_key(self, params: dict[str, Any] | None = None) -> dict[str, Any]:
-        query = dict(params or {})
-        if not self._is_jwt and self._key:
-            query["key"] = self._key
-        return query
-
     async def _get_json(
         self, path: str, params: dict[str, Any] | None = None
     ) -> dict[str, Any]:
         url = self._base(path)
-        query = self._with_key(params)
+        query = dict(params or {})
         headers = await self._auth_headers()
         try:
-            async with self._session.get(url, params=query, headers=headers) as resp:
+            async with self._session.get(url, params=query, headers=headers, allow_redirects=False, timeout=15) as resp:
                 if resp.status != 200:
-                    text = await resp.text()
+                    await resp.read()
                     raise QWeatherApiError(
-                        f"HTTP {resp.status} for {path}: {text[:200]}"
+                        f"HTTP {resp.status} for {path}"
                     )
                 data = await resp.json(content_type=None)
-        except ClientError as err:
-            raise QWeatherApiError(f"Request failed {path}: {err}") from err
+        except (ClientError, TimeoutError, ValueError) as err:
+            raise QWeatherApiError(f"Request failed {path}: {type(err).__name__}") from err
 
         if not isinstance(data, dict):
             raise QWeatherApiError(f"Invalid JSON for {path}")

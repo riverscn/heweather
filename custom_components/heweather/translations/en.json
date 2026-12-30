@@ -241,6 +241,19 @@
       "jwt_kid is empty": "jwt_kid is empty"
     },
     "step": {
+      "init": {
+        "menu_options": {
+          "polling": "Polling",
+          "auth_method_config": "Account and location"
+        }
+      },
+      "polling": {
+        "title": "Polling",
+        "data": {
+          "weather_minutes": "Weather interval (10–120 min)",
+          "enable_minutely": "Enable separate 10-minute precipitation polling"
+        }
+      },
       "auth_method_config": {
         "title": "Select your auth method",
         "description": "Select your auth method. Note: According to the official QWeather notice, starting January 1, 2027, the number of requests using API Key authentication will be subject to limits.",

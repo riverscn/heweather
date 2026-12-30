@@ -15,7 +15,6 @@ from homeassistant.const import (
     UnitOfPressure,
     UnitOfSpeed,
     UnitOfTemperature,
-    UnitOfVolumetricFlux,
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntryType
@@ -50,7 +49,7 @@ class HeWeatherEntity(CoordinatorEntity[WeatherUpdateCoordinator], WeatherEntity
     _attr_name = "heweather"
     _attr_attribution = ATTRIBUTION
     _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
-    _attr_native_precipitation_unit = UnitOfVolumetricFlux.MILLIMETERS_PER_HOUR
+    _attr_native_precipitation_unit = UnitOfLength.MILLIMETERS
     _attr_native_pressure_unit = UnitOfPressure.HPA
     _attr_native_wind_speed_unit = UnitOfSpeed.KILOMETERS_PER_HOUR
     _attr_native_visibility_unit = UnitOfLength.KILOMETERS
@@ -79,6 +78,10 @@ class HeWeatherEntity(CoordinatorEntity[WeatherUpdateCoordinator], WeatherEntity
     @property
     def condition(self) -> str | None:
         return self._now.get("condition") or "unknown"
+
+    @property
+    def extra_state_attributes(self):
+        return {"observed_at": self._now.get("obsTime"), "weather_icon": self._now.get("icon")}
 
     @property
     def native_temperature(self) -> float | None:
@@ -123,6 +126,10 @@ class HeWeatherEntity(CoordinatorEntity[WeatherUpdateCoordinator], WeatherEntity
     def _to_datetime(self, value: str | None):
         if not value:
             return None
+        if len(value) == 10:
+            day = dt_util.parse_date(value)
+            if day:
+                return dt_util.start_of_local_day(day).isoformat()
         parsed = dt_util.parse_datetime(value)
         if parsed is None:
             # 日预报 fxDate 可能仅日期
@@ -161,6 +168,8 @@ class HeWeatherEntity(CoordinatorEntity[WeatherUpdateCoordinator], WeatherEntity
                 "wind_bearing": hour.get("wind_bearing"),
                 "native_wind_speed": hour.get("native_wind_speed"),
             }
+            if hour.get("icon"):
+                item["icon"] = hour["icon"]
             if hour.get("text"):
                 item["text"] = hour["text"]  # type: ignore[typeddict-unknown-key]
             forecasts.append(item)

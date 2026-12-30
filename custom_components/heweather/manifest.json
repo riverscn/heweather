@@ -1,17 +1,17 @@
 {
   "domain": "heweather",
   "name": "和风天气",
-  "codeowners": ["@daizihan233"],
+  "codeowners": ["@riverscn"],
   "config_flow": true,
   "dependencies": [],
-  "documentation": "https://github.com/daizihan233/heweather",
+  "documentation": "https://github.com/riverscn/heweather",
   "integration_type": "service",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/daizihan233/heweather/issues",
+  "issue_tracker": "https://github.com/riverscn/heweather/issues",
   "loggers": ["custom_components.heweather"],
   "requirements": [
     "cryptography",
     "PyJWT"
   ],
-  "version": "2.7.1"
+  "version": "2.7.1.post1"
 }
