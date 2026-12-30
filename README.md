@@ -99,11 +99,11 @@ https://www.bilibili.com/read/cv18078640
 
 | 实体（名称） | 说明 | 状态 |
 |---|---|---|
-| 灾害预警(开关) | 达到你配置的灾害等级时为 on | `on` / `off`，详情在属性 `states` |
+| 灾害预警 | 达到你配置的灾害等级时为 on | `on` / `off`，详情在属性 `states` |
 | 一小时降水预警 | 下一小时预报为雨雪类天气时为 on | `on` / `off`，属性含降水概率 |
 | 分钟级降水预警 | 未来约 2 小时分钟降水有降水时为 on | `on` / `off`，属性含 summary |
 
-> 旧版 `sensor.heweather_disaster_warn`（on/off 文本传感器）仍保留一版，方便旧自动化；新自动化请改用 binary_sensor。
+> 从 2.7.1.post4 起，升级会移除旧的 `sensor.*_disaster_warn`。升级前请将引用改为对应的「灾害预警」二元传感器，实际 ID 以 HA 为准。其 `states` 属性保留预警文案，`alerts` 保存达到订阅等级的[和风天气实时预警](https://dev.qweather.com/docs/api/warning/weather-alert/)列表。「灾害预警详情」文本实体继续保留。
 
 ### 灾害预警事件（推荐：逐条新增/解除通知）
 
@@ -198,17 +198,17 @@ automation:
   - alias: 灾害预警通知（属性触发，兼容旧版）
     trigger:
       - platform: state
-        entity_id: binary_sensor.he_feng_tian_qi_heweather_disaster_warn_binary
+        entity_id: binary_sensor.he_feng_tian_qi_disaster_alert
         attribute: states
     condition:
       - condition: state
-        entity_id: binary_sensor.he_feng_tian_qi_heweather_disaster_warn_binary
+        entity_id: binary_sensor.he_feng_tian_qi_disaster_alert
         state: "on"
     action:
       - service: notify.mobile_app_xxx
         data:
           title: 灾害预警
-          message: "{{ state_attr('binary_sensor.he_feng_tian_qi_heweather_disaster_warn_binary', 'states') }}"
+          message: "{{ state_attr('binary_sensor.he_feng_tian_qi_disaster_alert', 'states') }}"
 
   - alias: 一小时内有雨关窗提醒
     trigger:

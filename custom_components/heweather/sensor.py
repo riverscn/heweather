@@ -332,17 +332,6 @@ SENSOR_DESCRIPTIONS: tuple[HeWeatherSensorDescription, ...] = (
         value_fn=lambda w, i, m: _pollutant(w, "nmhc"),
     ),
     HeWeatherSensorDescription(
-        key="disaster_warn",
-        translation_key="heweather_disaster_warn",
-        icon="mdi:alert",
-        value_fn=lambda w, i, m: "on"
-        if (w.get("disaster") or {}).get("active")
-        else "off",
-        attrs_fn=lambda w, i, m: {
-            ATTR_STATES: (w.get("disaster") or {}).get("text") or ""
-        },
-    ),
-    HeWeatherSensorDescription(
         key="disaster_text",
         translation_key="heweather_disaster_text",
         icon="mdi:alert-circle",
@@ -457,12 +446,19 @@ async def async_setup_entry(
     lon = weather_coord.longitude
     lat = weather_coord.latitude
 
+    # Retire only the old text on/off sensor. Keep the binary sensor and details.
+    registry = er.async_get(hass)
+    old_id = registry.async_get_entity_id(
+        "sensor", DOMAIN, unique_id_for("heweather_disaster_warn", lon, lat)
+    )
+    if old_id and registry.async_get(old_id).config_entry_id == config_entry.entry_id:
+        registry.async_remove(old_id)
+
     air = _air(weather_coord.data or {})
     absent = set()
     if air.get("standard") == "cn-mee" and air["pollutants"]:
         absent = {"no", "nmhc"} - air["pollutants"].keys()
         # Preserve existing IDs and explicit user disables across restarts.
-        registry = er.async_get(hass)
         for item in er.async_entries_for_config_entry(registry, config_entry.entry_id):
             for code in ("no", "nmhc"):
                 if item.unique_id != unique_id_for("heweather_" + code, lon, lat):

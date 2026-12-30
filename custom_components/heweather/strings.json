@@ -206,9 +206,6 @@
       "heweather_qlty": {
         "name": "空气质量指数"
       },
-      "heweather_disaster_warn": {
-        "name": "灾害预警"
-      },
       "heweather_disaster_text": {
         "name": "灾害预警详情"
       },
@@ -299,7 +296,7 @@
     },
     "binary_sensor": {
       "heweather_disaster_warn_binary": {
-        "name": "灾害预警(开关)"
+        "name": "灾害预警"
       },
       "heweather_rain_warn": {
         "name": "一小时降水预警"

@@ -177,13 +177,19 @@ def test_all():
     sensor = (PKG/"sensor.py").read_text(encoding="utf-8")
     assert "heweather_temperature" in sensor and '("sunglass"' in sensor and "suggestion_{key}" in sensor and "async_setup_platform" not in sensor and "disaster_text" in sensor
     binary = (PKG/"binary_sensor.py").read_text(encoding="utf-8")
+    assert 'key="disaster_warn"' not in sensor
+    assert 'key="disaster_warn_binary"' in binary and '"alerts":' in binary
+    for path in [PKG/"strings.json", PKG/"translations"/"zh-Hans.json"]:
+        labels = json.loads(path.read_text())["entity"]
+        assert "heweather_disaster_warn" not in labels["sensor"]
+        assert labels["binary_sensor"]["heweather_disaster_warn_binary"]["name"] == "灾害预警"
     assert "rain_warn" in binary and "next_precip" in binary
     weather = (PKG/"weather.py").read_text(encoding="utf-8")
     assert "async_forecast_daily" in weather and "localweather_" in weather and "async_setup_platform" not in weather
     init = (PKG/"__init__.py").read_text(encoding="utf-8")
     assert "WeatherUpdateCoordinator" in init
     manifest = json.loads((PKG/"manifest.json").read_text(encoding="utf-8"))
-    assert manifest["version"] == "2.7.1.post3"
+    assert manifest["version"] == "2.7.1.post4"
     # production parse_disaster: description-only allmsg, no legacy || join
     assert '".join(all_parts)' in coord or ".join(all_parts)" in coord
     assert "headline}:{description" not in coord

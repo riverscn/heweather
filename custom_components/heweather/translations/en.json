@@ -73,9 +73,6 @@
       "heweather_qlty": {
         "name": "qlty"
       },
-      "heweather_disaster_warn": {
-        "name": "disaster_warn"
-      },
       "heweather_disaster_text": {
         "name": "disaster text"
       },
