@@ -11,7 +11,7 @@ CONDITION_CLASSES = {
     "windy": ["有风", "微风", "和风", "清风"],
     "rainy": ["雨", "毛毛雨", "细雨", "小雨", "小到中雨", "中雨", "中到大雨", "大雨", "大到暴雨", "阵雨", "极端降雨", "冻雨"],
 }
-DRY_CONDITIONS = frozenset({"sunny", "cloudy", "partlycloudy", "windy"})
+WET_CONDITIONS = {"rainy", "pouring", "snowy", "snowy-rainy", "lightning-rainy", "hail"}
 INDEX_TYPE_MAP = {"1":"sport","2":"cw","3":"drsg","4":"fishing","5":"uv","6":"trav","7":"guomin","8":"comf","9":"flu","10":"air","11":"kongtiao","12":"sunglass","13":"makeup","14":"liangshai","15":"jiaotong","16":"fangshai"}
 DISASTER_LEVEL = {"minor":2,"moderate":3,"major":4,"severe":5,"extreme":6}
 
@@ -80,7 +80,7 @@ def rain_warn_active(weather_data):
     if not hourly: return False
     first = hourly[0]
     condition = first.get("condition") or condition_from_text(first.get("text"))
-    return condition not in DRY_CONDITIONS
+    return condition in WET_CONDITIONS or (first.get("native_precipitation") or 0) > 0
 
 def round_coord(value, digits=2):
     return f"{float(value):.{digits}f}"
@@ -183,7 +183,7 @@ def test_all():
     init = (PKG/"__init__.py").read_text(encoding="utf-8")
     assert "WeatherUpdateCoordinator" in init
     manifest = json.loads((PKG/"manifest.json").read_text(encoding="utf-8"))
-    assert manifest["version"] == "2.7.1.post1"
+    assert manifest["version"] == "2.7.1.post2"
     # production parse_disaster: description-only allmsg, no legacy || join
     assert '".join(all_parts)' in coord or ".join(all_parts)" in coord
     assert "headline}:{description" not in coord

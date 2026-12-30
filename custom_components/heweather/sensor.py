@@ -22,6 +22,7 @@ from homeassistant.const import (
     UnitOfVolumetricFlux,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntryType
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -59,6 +60,9 @@ class HeWeatherSensorDescription(SensorEntityDescription):
 
 def _now(data: dict[str, Any]) -> dict[str, Any]:
     return (data.get("now") or {}) if data else {}
+
+
+AIR_KEYS = {"primary", "category", "level", "qlty", "pm2p5", "pm10", "no2", "so2", "co", "o3", "no", "nmhc"}
 
 
 def _air(data: dict[str, Any]) -> dict[str, Any]:
@@ -216,7 +220,7 @@ SENSOR_DESCRIPTIONS: tuple[HeWeatherSensorDescription, ...] = (
         key="pressure",
         translation_key="heweather_pressure",
         native_unit_of_measurement=UnitOfPressure.HPA,
-        device_class=SensorDeviceClass.PRESSURE,
+        device_class=SensorDeviceClass.ATMOSPHERIC_PRESSURE,
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:gauge",
         value_fn=lambda w, i, m: _now(w).get("pressure"),
@@ -247,19 +251,21 @@ SENSOR_DESCRIPTIONS: tuple[HeWeatherSensorDescription, ...] = (
     HeWeatherSensorDescription(
         key="category",
         translation_key="heweather_category",
-        icon="mdi:walk",
+        icon="mdi:air-filter",
         value_fn=lambda w, i, m: _air(w).get("category"),
     ),
     HeWeatherSensorDescription(
         key="level",
         translation_key="heweather_level",
-        icon="mdi:walk",
+        icon="mdi:gauge",
         value_fn=lambda w, i, m: _air(w).get("level"),
     ),
     HeWeatherSensorDescription(
         key="qlty",
         translation_key="heweather_qlty",
-        icon="mdi:quality-high",
+        device_class=SensorDeviceClass.AQI,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:air-filter",
         value_fn=lambda w, i, m: _air(w).get("qlty"),
     ),
     HeWeatherSensorDescription(
@@ -267,7 +273,7 @@ SENSOR_DESCRIPTIONS: tuple[HeWeatherSensorDescription, ...] = (
         translation_key="heweather_pm25",
         device_class=SensorDeviceClass.PM25,
         state_class=SensorStateClass.MEASUREMENT,
-        icon="mdi:walk",
+        icon="mdi:blur",
         value_fn=lambda w, i, m: _pollutant(w, "pm2p5"),
     ),
     HeWeatherSensorDescription(
@@ -275,7 +281,7 @@ SENSOR_DESCRIPTIONS: tuple[HeWeatherSensorDescription, ...] = (
         translation_key="heweather_pm10",
         device_class=SensorDeviceClass.PM10,
         state_class=SensorStateClass.MEASUREMENT,
-        icon="mdi:walk",
+        icon="mdi:blur",
         value_fn=lambda w, i, m: _pollutant(w, "pm10"),
     ),
     HeWeatherSensorDescription(
@@ -283,7 +289,7 @@ SENSOR_DESCRIPTIONS: tuple[HeWeatherSensorDescription, ...] = (
         translation_key="heweather_no2",
         device_class=SensorDeviceClass.NITROGEN_DIOXIDE,
         state_class=SensorStateClass.MEASUREMENT,
-        icon="mdi:emoticon-dead",
+        icon="mdi:molecule",
         value_fn=lambda w, i, m: _pollutant(w, "no2"),
     ),
     HeWeatherSensorDescription(
@@ -291,7 +297,7 @@ SENSOR_DESCRIPTIONS: tuple[HeWeatherSensorDescription, ...] = (
         translation_key="heweather_so2",
         device_class=SensorDeviceClass.SULPHUR_DIOXIDE,
         state_class=SensorStateClass.MEASUREMENT,
-        icon="mdi:emoticon-dead",
+        icon="mdi:molecule",
         value_fn=lambda w, i, m: _pollutant(w, "so2"),
     ),
     HeWeatherSensorDescription(
@@ -307,7 +313,7 @@ SENSOR_DESCRIPTIONS: tuple[HeWeatherSensorDescription, ...] = (
         translation_key="heweather_o3",
         device_class=SensorDeviceClass.OZONE,
         state_class=SensorStateClass.MEASUREMENT,
-        icon="mdi:weather-cloudy",
+        icon="mdi:molecule",
         value_fn=lambda w, i, m: _pollutant(w, "o3"),
     ),
     HeWeatherSensorDescription(
@@ -315,13 +321,13 @@ SENSOR_DESCRIPTIONS: tuple[HeWeatherSensorDescription, ...] = (
         translation_key="heweather_no",
         device_class=SensorDeviceClass.NITROGEN_MONOXIDE,
         state_class=SensorStateClass.MEASUREMENT,
-        icon="mdi:emoticon-dead",
+        icon="mdi:molecule",
         value_fn=lambda w, i, m: _pollutant(w, "no"),
     ),
     HeWeatherSensorDescription(
         key="nmhc",
         translation_key="heweather_nmhc",
-        icon="mdi:emoticon-dead",
+        icon="mdi:molecule",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda w, i, m: _pollutant(w, "nmhc"),
     ),
@@ -366,7 +372,7 @@ SENSOR_DESCRIPTIONS: tuple[HeWeatherSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfVolumetricFlux.MILLIMETERS_PER_HOUR,
         icon="mdi:water",
         source="minutely",
-        value_fn=lambda w, i, m: (m or {}).get("first_precip"),
+        value_fn=lambda w, i, m: round(m["first_precip"] * 12, 3) if m.get("first_precip") else None,
     ),
     HeWeatherSensorDescription(
         key="sunrise",
@@ -410,6 +416,13 @@ SENSOR_DESCRIPTIONS: tuple[HeWeatherSensorDescription, ...] = (
         value_fn=lambda w, i, m: _safe_num(_astro(w).get("moon_illumination")),
     ),
     HeWeatherSensorDescription(
+        key="aqi_daily_value",
+        translation_key="heweather_aqi_daily_value",
+        device_class=SensorDeviceClass.AQI,
+        icon="mdi:air-filter",
+        value_fn=lambda w, i, m: _air_daily(w).get("qlty"),
+    ),
+    HeWeatherSensorDescription(
         key="aqi_daily_category",
         translation_key="heweather_aqi_daily_category",
         icon="mdi:air-filter",
@@ -444,6 +457,21 @@ async def async_setup_entry(
     lon = weather_coord.longitude
     lat = weather_coord.latitude
 
+    air = _air(weather_coord.data or {})
+    absent = set()
+    if air.get("standard") == "cn-mee" and air["pollutants"]:
+        absent = {"no", "nmhc"} - air["pollutants"].keys()
+        # Preserve existing IDs and explicit user disables across restarts.
+        registry = er.async_get(hass)
+        for item in er.async_entries_for_config_entry(registry, config_entry.entry_id):
+            for code in ("no", "nmhc"):
+                if item.unique_id != unique_id_for("heweather_" + code, lon, lat):
+                    continue
+                if code in absent and item.disabled_by is None:
+                    registry.async_update_entity(item.entity_id, disabled_by=er.RegistryEntryDisabler.INTEGRATION)
+                elif code not in absent and item.disabled_by == er.RegistryEntryDisabler.INTEGRATION:
+                    registry.async_update_entity(item.entity_id, disabled_by=None)
+
     entities = [
         HeWeatherSensor(
             weather_coord,
@@ -454,7 +482,8 @@ async def async_setup_entry(
             lat,
         )
         for description in SENSOR_DESCRIPTIONS
-        if description.source != "minutely" or minutely_coord.update_interval is not None
+        if description.key not in absent
+        and (description.source != "minutely" or minutely_coord.update_interval is not None)
     ]
     async_add_entities(entities)
 
@@ -499,6 +528,9 @@ class HeWeatherSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def available(self) -> bool:
+        key = self.entity_description.key
+        if key in AIR_KEYS or key.startswith("aqi_daily_"):
+            return self._weather.last_update_success and self.native_value is not None
         source = self.entity_description.source
         if source == "indices":
             return self._indices.last_update_success
@@ -544,7 +576,14 @@ class HeWeatherSensor(CoordinatorEntity, SensorEntity):
         m = self._minutely.data or {}
         if self.entity_description.attrs_fn:
             attrs.update(self.entity_description.attrs_fn(w, i, m) or {})
-        update_time = w.get("update_time") or i.get("update_time")
+        key = self.entity_description.key
+        if key in AIR_KEYS or key.startswith("aqi_daily_"):
+            air = _air(w) if key in AIR_KEYS else _air_daily(w)
+            for field in ("fetched_at", "forecast_date", "standard"):
+                if air.get(field):
+                    attrs[field] = air[field]
+            return attrs
+        update_time = {"indices": i, "minutely": m}.get(self.entity_description.source, w).get("update_time")
         if update_time:
             attrs[ATTR_UPDATE_TIME] = update_time
         return attrs

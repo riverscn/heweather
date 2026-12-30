@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import date, timedelta
+from datetime import datetime, timedelta
+from math import isfinite
 from typing import Any
+
+from homeassistant.util import dt as dt_util
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -36,7 +39,8 @@ def _safe_float(value: Any) -> float | None:
     if value is None or value == "":
         return None
     try:
-        return float(value)
+        number = float(value)
+        return number if isfinite(number) else None
     except (TypeError, ValueError):
         return None
 
@@ -51,6 +55,18 @@ def condition_from_text(text: str | None) -> str:
         if text in keywords:
             return condition
     return "unknown"
+
+
+def _aqi(index):
+    value = _safe_float(index.get("aqi"))
+    if value is None:
+        value = _safe_float(index.get("aqiDisplay"))
+    return value if value is not None and value >= 0 else None
+
+
+def _bearing(row):
+    angle = _safe_float(row.get("wind360"))
+    return angle if angle is not None and 0 <= angle <= 360 else row.get("windDir")
 
 
 def parse_cn_mee_air(air_data: dict[str, Any] | None) -> dict[str, Any]:
@@ -72,7 +88,8 @@ def parse_cn_mee_air(air_data: dict[str, Any] | None) -> dict[str, Any]:
     if air_index is None and indexes:
         air_index = indexes[0]
     if air_index:
-        result["qlty"] = air_index.get("aqiDisplay")
+        result["qlty"] = _aqi(air_index)
+        result["standard"] = air_index.get("code")
         result["level"] = air_index.get("level")
         result["category"] = air_index.get("category")
         primary = air_index.get("primaryPollutant") or {}
@@ -84,33 +101,25 @@ def parse_cn_mee_air(air_data: dict[str, Any] | None) -> dict[str, Any]:
         if not code:
             continue
         conc = pollutant.get("concentration") or {}
-        result["pollutants"][code] = conc.get("value")
+        result["pollutants"][code] = _safe_float(conc.get("value"))
         result["pollutant_units"][code] = conc.get("unit")
     return result
 
 
-def parse_air_daily(air_daily: dict[str, Any] | None) -> dict[str, Any]:
-    """取第一天（通常为明日）AQI 摘要。"""
-    empty = {"category": None, "level": None, "primary": None, "qlty": None}
-    if not air_daily:
-        return empty
-    days = air_daily.get("days") or []
-    if not days:
-        return empty
-    day = days[0]
-    indexes = day.get("indexes") or []
-    air_index = next((i for i in indexes if i.get("code") == "cn-mee"), None)
-    if air_index is None and indexes:
-        air_index = indexes[0]
-    if not air_index:
-        return empty
-    primary = air_index.get("primaryPollutant") or {}
-    return {
-        "category": air_index.get("category"),
-        "level": air_index.get("level"),
-        "qlty": air_index.get("aqiDisplay"),
-        "primary": primary.get("name") if isinstance(primary, dict) else None,
-    }
+def parse_air_daily(air_daily, local_now):
+    """Select tomorrow by the local date of the forecast, even across UTC midnight."""
+    tomorrow = local_now.date() + timedelta(days=1)
+    for day in (air_daily or {}).get("days") or []:
+        try:
+            start = datetime.fromisoformat(day["forecastStartTime"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        if start.tzinfo is None or start.astimezone(local_now.tzinfo).date() != tomorrow:
+            continue
+        air = parse_cn_mee_air(day)
+        air["forecast_date"] = tomorrow.isoformat()
+        return air
+    return {}
 
 
 def parse_disaster(
@@ -249,6 +258,7 @@ def parse_minutely(minutely_data: dict[str, Any] | None) -> dict[str, Any]:
                 first_precip = precip
     return {
         "summary": summary,
+        "update_time": (minutely_data or {}).get("updateTime"),
         "has_precip": has_precip,
         "first_precip": first_precip,
         "minutely": items,
@@ -263,6 +273,7 @@ def parse_now(weather_data: dict[str, Any] | None) -> dict[str, Any]:
         "feelsLike": _safe_float(now.get("feelsLike")),
         "text": now.get("text"),
         "windDir": now.get("windDir"),
+        "wind_bearing": _bearing(now),
         "windScale": now.get("windScale"),
         "windSpeed": _safe_float(now.get("windSpeed")),
         "precip": _safe_float(now.get("precip")),
@@ -292,7 +303,9 @@ def parse_daily_forecast(forecast_data: dict[str, Any] | None) -> list[dict[str,
                 "moonPhase": day.get("moonPhase"),
                 "precip": _safe_float(day.get("precip")),
                 "humidity": _safe_float(day.get("humidity")),
-                "uvIndex": day.get("uvIndex"),
+                "uvIndex": _safe_float(day.get("uvIndex")),
+                "wind_bearing": _bearing({"wind360": day.get("wind360Day"), "windDir": day.get("windDirDay")}),
+                "native_wind_speed": _safe_float(day.get("windSpeedDay")),
             }
         )
     return result
@@ -311,7 +324,7 @@ def parse_hourly_forecast(forecast_data: dict[str, Any] | None) -> list[dict[str
                 "humidity": _safe_float(hour.get("humidity")),
                 "native_precipitation": _safe_float(hour.get("precip")),
                 "precipitation_probability": _safe_float(hour.get("pop")),
-                "wind_bearing": hour.get("windDir"),
+                "wind_bearing": _bearing(hour),
                 "native_wind_speed": _safe_float(hour.get("windSpeed")),
                 "text": text,
             }
@@ -346,7 +359,7 @@ class WeatherUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_update_data(self) -> dict[str, Any]:
         lon, lat = self.longitude, self.latitude
-        today = date.today().strftime("%Y%m%d")
+        today = dt_util.now().strftime("%Y%m%d")
 
         async def _soft(coro, label: str):
             try:
@@ -376,7 +389,13 @@ class WeatherUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         daily = parse_daily_forecast(daily_raw)
         hourly = parse_hourly_forecast(hourly_raw)
         air = parse_cn_mee_air(air_raw)
-        air_daily = parse_air_daily(air_daily_raw)
+        received = dt_util.now()
+        air_daily = parse_air_daily(air_daily_raw, received)
+        # The air endpoint has no observation timestamp. Track successful retrieval.
+        if air_raw and (air.get("standard") or air["pollutants"]):
+            air["fetched_at"] = received.isoformat()
+        if air_daily.get("standard"):
+            air_daily["fetched_at"] = received.isoformat()
 
         # --- 灾害预警：API 失败保留旧状态，成功时 diff + fire 事件 ---
         disaster_level = str(self.entry.data.get(CONF_DISASTERLEVEL, "3"))

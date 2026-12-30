@@ -122,8 +122,8 @@ CONDITION_CLASSES = {
     "exceptional": ["扬沙", "浮尘", "沙尘暴", "强沙尘暴", "未知"],
 }
 
-# 与 README 模板一致：这些 condition 视为「无雨雪」
-DRY_CONDITIONS = frozenset({"sunny", "cloudy", "partlycloudy", "windy"})
+# 有明确降水含义的 HA 天气状态
+WET_CONDITIONS = frozenset({"rainy", "pouring", "lightning-rainy", "snowy", "snowy-rainy", "hail"})
 
 # severity → 内部阈值。官方 severity 见 warning-info#severity：
 # unknown / minor / moderate / severe / extreme

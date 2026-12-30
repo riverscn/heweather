@@ -80,39 +80,11 @@
 
 ## 一小时天气预警
 
-需要自己在template里配置一个sensor模板，可以参考我的配置（读取小时级天气预报，然后判断是否有雨雪天气，有的话sensor的状态会被置为on，同时sensor的states的值即为具体的天气信息和降水概率）
+使用集成的「一小时降水预警」实体。选择本地时间未来一小时内最近的有效预报，以明确的降水天气或正降水量触发。晴夜、雾、强风等状态本身不会触发降雨提醒。
 
-<code>
-  template:
-  - trigger:
-      - platform: time_pattern
-        hours: "*"
-    action:
-      - service: weather.get_forecasts
-        target:
-          entity_id: weather.he_feng_tian_qi
-        data:
-          type: hourly
-        response_variable: forecast
-    sensor:
-      - name: heweather_rain_warn
-        unique_id: heweather_rain_warn
-        state: >
-           {% if forecast['weather.he_feng_tian_qi'].forecast[0].condition in ('sunny','cloudy','partlycloudy','windy') %}
-           off
-           {% else %}
-           on
-           {% endif %}
-        attributes:
-          states: >
-                   {% if forecast['weather.he_feng_tian_qi'].forecast[0].condition in ('sunny','cloudy','partlycloudy','windy') %}
-                    未来一小时，天气{{ forecast['weather.he_feng_tian_qi'].forecast[0].text }}，没有降雨
-                   {% else %}
-                    接下来一小时会有{{ forecast['weather.he_feng_tian_qi'].forecast[0].text }}，降水概率为 {{ forecast['weather.he_feng_tian_qi'].forecast[0].precipitation_probability}}%
-                   {% endif %}
-</code>
+## 空气质量
 
-
+实时 AQI 使用数值字段，单位为空，支持 HA 长期统计。明日预报按 HA 本地日期匹配，缺失时不可用，预报值不参与实测统计。属性 fetched_at 表示获取成功的时间。中国空气质量数据源未提供 NO 或 NMHC 时，启动时停用相应实体。用户手动禁用的实体保持原状态。
 
 ## 自动化配置实例
 
@@ -215,7 +187,7 @@ automation:
 
 - 分钟降水：`分钟降水描述`、`分钟降水强度`
 - 天文：`日出`、`日落`、`月升`、`月落`、`月相`、`月亮照明度`
-- 空气质量日预报：`明日空气质量级别` / `等级` / `首要污染物`
+- 空气质量日预报：`明日空气质量指数` / `描述` / `等级` / `首要污染物`
 - 生活指数：补齐 `钓鱼指数`、`化妆指数`；修复太阳镜指数误绑紫外线的问题
 - 污染物：补齐 `一氧化氮`、`非甲烷总烃`（API 有数据时）
 

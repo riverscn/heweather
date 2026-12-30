@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime, timedelta
+from homeassistant.util import dt as dt_util
 from typing import Any
 
 from homeassistant.components.binary_sensor import (
@@ -28,7 +30,7 @@ from .heweather.const import (
     ATTR_STATES,
     ATTRIBUTION,
     DOMAIN,
-    DRY_CONDITIONS,
+    WET_CONDITIONS,
     RUNTIME_MINUTELY_COORD,
     RUNTIME_WEATHER_COORD,
 )
@@ -43,24 +45,38 @@ class HeWeatherBinaryDescription(BinarySensorEntityDescription):
     source: str = "weather"
 
 
-def rain_warn_active(weather_data: dict[str, Any]) -> bool:
-    """下一小时是否可能有雨雪（对齐 README 模板逻辑）。"""
-    hourly = weather_data.get("hourly") or []
-    if not hourly:
+def next_hour(weather_data, now=None):
+    """Select the first upcoming forecast inside the next hour."""
+    now = now or dt_util.now()
+    candidates = []
+    for row in weather_data.get("hourly") or []:
+        try:
+            stamp = datetime.fromisoformat(row["datetime"])
+        except (ValueError, KeyError, TypeError):
+            continue
+        if stamp.tzinfo and now <= stamp <= now + timedelta(hours=1):
+            candidates.append((stamp, row))
+    return min(candidates, key=lambda pair: pair[0])[1] if candidates else {}
+
+
+def is_wet(row):
+    if not row:
         return False
-    first = hourly[0]
-    condition = first.get("condition") or condition_from_text(first.get("text"))
-    return condition not in DRY_CONDITIONS
+    condition = row.get("condition") or condition_from_text(row.get("text"))
+    return condition in WET_CONDITIONS or (row.get("native_precipitation") or 0) > 0
+
+
+def rain_warn_active(weather_data: dict[str, Any]) -> bool:
+    return is_wet(next_hour(weather_data))
 
 
 def rain_warn_attrs(weather_data: dict[str, Any]) -> dict[str, Any]:
-    hourly = weather_data.get("hourly") or []
-    if not hourly:
+    first = next_hour(weather_data)
+    if not first:
         return {ATTR_STATES: "暂无小时预报"}
-    first = hourly[0]
     text = first.get("text") or ""
     pop = first.get("precipitation_probability")
-    if rain_warn_active(weather_data):
+    if is_wet(first):
         msg = f"接下来一小时会有{text}"
         if pop is not None:
             msg += f"，降水概率为 {pop}%"
@@ -161,6 +177,17 @@ class HeWeatherBinarySensor(CoordinatorEntity, BinarySensorEntity):
             model="API v7",
             entry_type=DeviceEntryType.SERVICE,
         )
+
+    @property
+    def available(self):
+        if self.entity_description.key == "rain_warn":
+            row = next_hour(self._weather.data or {})
+            return super().available and bool(row) and (
+                row.get("condition") not in (None, "unknown") or row.get("native_precipitation") is not None
+            )
+        if self.entity_description.source == "minutely":
+            return super().available and (self._minutely.data or {}).get("available", False)
+        return super().available
 
     @property
     def is_on(self) -> bool:

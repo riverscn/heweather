@@ -101,7 +101,7 @@ class HeWeatherEntity(CoordinatorEntity[WeatherUpdateCoordinator], WeatherEntity
 
     @property
     def wind_bearing(self) -> str | float | None:
-        return self._now.get("windDir")
+        return self._now.get("wind_bearing")
 
     @property
     def native_visibility(self) -> float | None:
@@ -148,6 +148,11 @@ class HeWeatherEntity(CoordinatorEntity[WeatherUpdateCoordinator], WeatherEntity
                 "condition": day.get("condition"),
                 "native_temperature": day.get("native_temperature"),
                 "native_templow": day.get("native_templow"),
+                "native_precipitation": day.get("precip"),
+                "humidity": day.get("humidity"),
+                "uv_index": day.get("uvIndex"),
+                "wind_bearing": day.get("wind_bearing"),
+                "native_wind_speed": day.get("native_wind_speed"),
             }
             if day.get("text"):
                 item["text"] = day["text"]  # type: ignore[typeddict-unknown-key]

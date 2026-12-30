@@ -151,6 +151,9 @@
       "heweather_moon_illumination": {
         "name": "moon illumination"
       },
+      "heweather_aqi_daily_value": {
+        "name": "Tomorrow AQI"
+      },
       "heweather_aqi_daily_category": {
         "name": "tomorrow AQI category"
       },

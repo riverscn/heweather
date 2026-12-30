@@ -162,7 +162,7 @@
         "name": "露点温度"
       },
       "heweather_pressure": {
-        "name": "大气压强"
+        "name": "大气压"
       },
       "heweather_vis": {
         "name": "能见度"
@@ -171,19 +171,19 @@
         "name": "云量"
       },
       "heweather_primary": {
-        "name": "空气质量主要污染物"
+        "name": "首要污染物"
       },
       "heweather_category": {
-        "name": "空气质量指数级别"
+        "name": "空气质量描述"
       },
       "heweather_level": {
-        "name": "空气质量指数等级"
+        "name": "空气质量等级"
       },
       "heweather_pm25": {
-        "name": "PM2.5"
+        "name": "PM2.5 浓度"
       },
       "heweather_pm10": {
-        "name": "PM10"
+        "name": "PM10 浓度"
       },
       "heweather_no2": {
         "name": "二氧化氮"
@@ -204,7 +204,7 @@
         "name": "非甲烷总烃"
       },
       "heweather_qlty": {
-        "name": "综合空气质量"
+        "name": "空气质量指数"
       },
       "heweather_disaster_warn": {
         "name": "灾害预警"
@@ -284,8 +284,11 @@
       "heweather_moon_illumination": {
         "name": "月亮照明度"
       },
+      "heweather_aqi_daily_value": {
+        "name": "明日空气质量指数"
+      },
       "heweather_aqi_daily_category": {
-        "name": "明日空气质量级别"
+        "name": "明日空气质量描述"
       },
       "heweather_aqi_daily_level": {
         "name": "明日空气质量等级"

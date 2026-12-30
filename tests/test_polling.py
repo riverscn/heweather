@@ -1,5 +1,6 @@
 """Exercise the actual coordinator methods without credentials or HA installed."""
 import ast
+from math import isfinite
 import asyncio
 from datetime import timedelta
 from pathlib import Path
@@ -15,7 +16,7 @@ class DummyCoordinator:
 
 
 def load():
-    ns = dict(DummyCoordinator=DummyCoordinator, timedelta=timedelta, _LOGGER=None,
+    ns = dict(isfinite=isfinite, DummyCoordinator=DummyCoordinator, timedelta=timedelta, _LOGGER=None,
               DOMAIN="heweather", CONF_LONGITUDE="lon", CONF_LATITUDE="lat")
     constants = ast.parse((PKG / "heweather/const.py").read_text())
     for node in constants.body:
