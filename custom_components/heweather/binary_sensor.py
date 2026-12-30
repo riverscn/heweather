@@ -9,7 +9,6 @@ from homeassistant.util import dt as dt_util
 from typing import Any
 
 from homeassistant.components.binary_sensor import (
-    BinarySensorDeviceClass,
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
@@ -94,8 +93,7 @@ BINARY_DESCRIPTIONS: tuple[HeWeatherBinaryDescription, ...] = (
     HeWeatherBinaryDescription(
         key="disaster_warn_binary",
         translation_key="heweather_disaster_warn_binary",
-        device_class=BinarySensorDeviceClass.SAFETY,
-        icon="mdi:alert",
+        icon="mdi:weather-hurricane",
         is_on_fn=lambda w, m: bool((w.get("disaster") or {}).get("active")),
         attrs_fn=lambda w, m: {
             ATTR_STATES: (w.get("disaster") or {}).get("text") or "",
@@ -105,7 +103,6 @@ BINARY_DESCRIPTIONS: tuple[HeWeatherBinaryDescription, ...] = (
     HeWeatherBinaryDescription(
         key="rain_warn",
         translation_key="heweather_rain_warn",
-        device_class=BinarySensorDeviceClass.MOISTURE,
         icon="mdi:weather-rainy",
         is_on_fn=lambda w, m: rain_warn_active(w),
         attrs_fn=lambda w, m: rain_warn_attrs(w),
@@ -113,7 +110,6 @@ BINARY_DESCRIPTIONS: tuple[HeWeatherBinaryDescription, ...] = (
     HeWeatherBinaryDescription(
         key="next_precip",
         translation_key="heweather_next_precip",
-        device_class=BinarySensorDeviceClass.MOISTURE,
         icon="mdi:weather-pouring",
         source="minutely",
         is_on_fn=lambda w, m: bool((m or {}).get("has_precip")),
@@ -140,7 +136,6 @@ async def async_setup_entry(
         [
             HeWeatherBinarySensor(weather_coord, minutely_coord, desc, lon, lat)
             for desc in BINARY_DESCRIPTIONS
-            if desc.source != "minutely" or minutely_coord.update_interval is not None
         ]
     )
 
@@ -161,7 +156,9 @@ class HeWeatherBinarySensor(CoordinatorEntity, BinarySensorEntity):
         latitude: str,
     ) -> None:
         if description.source == "minutely":
+            # Register metadata even when polling is off, without enabling the entity.
             super().__init__(minutely_coord)
+            self._attr_entity_registry_enabled_default = minutely_coord.update_interval is not None
         else:
             super().__init__(weather_coord)
         self.entity_description = description

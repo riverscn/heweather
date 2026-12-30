@@ -45,6 +45,22 @@ def test_forecasts():
     assert (daily["uvIndex"], daily["humidity"], daily["precip"], daily["wind_bearing"]) == (3,81,1.2,135)
 
 
+def test_weather_alert_classes():
+    tree = ast.parse((ROOT / "binary_sensor.py").read_text())
+    alerts = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "HeWeatherBinaryDescription":
+            fields = {item.arg: item.value for item in node.keywords}
+            assert "device_class" not in fields
+            alerts[fields["translation_key"].value] = fields["icon"].value
+    assert alerts == {
+        "heweather_disaster_warn_binary": "mdi:weather-hurricane",
+        "heweather_rain_warn": "mdi:weather-rainy",
+        "heweather_next_precip": "mdi:weather-pouring",
+    }
+
+
 if __name__ == "__main__":
+    test_weather_alert_classes()
     test_forecasts()
     print("Air, weather and hourly precipitation OK")

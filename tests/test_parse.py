@@ -183,7 +183,7 @@ def test_all():
     init = (PKG/"__init__.py").read_text(encoding="utf-8")
     assert "WeatherUpdateCoordinator" in init
     manifest = json.loads((PKG/"manifest.json").read_text(encoding="utf-8"))
-    assert manifest["version"] == "2.7.1.post2"
+    assert manifest["version"] == "2.7.1.post3"
     # production parse_disaster: description-only allmsg, no legacy || join
     assert '".join(all_parts)' in coord or ".join(all_parts)" in coord
     assert "headline}:{description" not in coord
