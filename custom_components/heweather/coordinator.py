@@ -92,9 +92,19 @@ def parse_cn_mee_air(air_data: dict[str, Any] | None) -> dict[str, Any]:
         result["standard"] = air_index.get("code")
         result["level"] = air_index.get("level")
         result["category"] = air_index.get("category")
-        primary = air_index.get("primaryPollutant") or {}
+        primary = air_index.get("primaryPollutant")
+        if primary is None or primary == "":
+            primary = {}
         if isinstance(primary, dict):
-            result["primary"] = primary.get("name")
+            for field in ("name", "fullName", "code"):
+                label = primary.get(field)
+                if isinstance(label, str) and label.strip():
+                    result["primary"] = label.strip()
+                    break
+            else:
+                # An empty pollutant on a valid AQI is distinct from missing air data.
+                if result["qlty"] is not None:
+                    result["primary"] = "无"
 
     for pollutant in air_data.get("pollutants") or []:
         code = pollutant.get("code")

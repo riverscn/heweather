@@ -29,6 +29,15 @@ def test_forecasts():
     data = ns["parse_air_daily"]({"days": [today, tomorrow]}, now)
     assert data["qlty"] == 84 and data["forecast_date"] == "2027-01-01"
     assert ns["parse_air_daily"]({"days": [today]}, now) == {}
+    parse_air = ns["parse_cn_mee_air"]
+    assert parse_air(None)["primary"] is None
+    assert parse_air({"indexes": [{"code": "cn-mee"}]})["primary"] is None
+    assert parse_air({"indexes": [{"aqi": 0}]})["primary"] == "无"
+    for empty in (None, "", {}, {"name": " "}):
+        assert parse_air({"indexes": [{"aqi": 38, "primaryPollutant": empty}]})["primary"] == "无"
+    for pollutant, expected in [({"name": "PM 2.5"}, "PM 2.5"), ({"code": "o3"}, "o3")]:
+        assert parse_air({"indexes": [{"aqi": 86, "primaryPollutant": pollutant}]})["primary"] == expected
+    assert ns["parse_air_daily"]({"days": [day("2026-12-31T16:00Z", 38)]}, now)["primary"] == "无"
     assert ns["_aqi"]({"aqi": 0, "aqiDisplay": "2"}) == 0
     assert ns["_aqi"]({"aqiDisplay": "99+"}) is None
     assert ns["_aqi"]({"aqiDisplay": "32"}) == 32
